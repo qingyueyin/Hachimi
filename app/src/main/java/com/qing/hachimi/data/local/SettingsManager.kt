@@ -6,20 +6,6 @@ import android.os.Environment
 import androidx.core.content.edit
 import java.io.File
 
-enum class NamingFormat(val label: String) {
-    SONG_ARTIST("歌曲名 - 艺术家"),
-    ARTIST_SONG("艺术家 - 歌曲名"),
-    SONG_ARTIST_QUALITY("歌曲名 - 艺术家 [音质]"),
-    ARTIST_SONG_QUALITY("艺术家 - 歌曲名 [音质]")
-}
-
-enum class FolderNamingFormat(val label: String) {
-    NONE("不使用"),
-    PLAYLIST_NAME("按歌单名称"),
-    ARTIST_NAME("按歌手名称"),
-    ALBUM_NAME("按专辑名称"),
-    ARTIST_ALBUM("歌手 - 专辑"),
-}
 
 /** 悬浮底栏的视觉效果。毛玻璃和液态玻璃互斥，所以用三选一菜单而不是两个开关。 */
 enum class FloatingBarEffect(val label: String) {
@@ -34,7 +20,7 @@ enum class FloatingBarEffect(val label: String) {
     }
 }
 
-class SettingsManager(context: Context) {
+class SettingsManager(context: Context) : DownloadSettings {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("hachimi_settings", Context.MODE_PRIVATE)
@@ -44,7 +30,7 @@ class SettingsManager(context: Context) {
     val defaultDownloadDir: String
         get() = "${Environment.getExternalStorageDirectory().absolutePath}/Hachimi"
 
-    var quality: String
+    override var quality: String
         get() = prefs.getString("quality", "exhigh") ?: "exhigh"
         set(value) = prefs.edit { putString("quality", value) }
 
@@ -61,7 +47,7 @@ class SettingsManager(context: Context) {
         get() = prefs.getBoolean("unofficial_build_warning_dismissed", false)
         set(value) = prefs.edit { putBoolean("unofficial_build_warning_dismissed", value) }
 
-    fun getEffectiveDownloadDir(): File {
+    override fun getEffectiveDownloadDir(): File {
         val dir = downloadDir
         val effectiveDir = if (dir.isNotBlank()) File(dir) else File(defaultDownloadDir)
         // Try to create directory if it doesn't exist
@@ -87,7 +73,7 @@ class SettingsManager(context: Context) {
         }
         set(value) = prefs.edit { putString("naming_format", value.name) }
 
-    var concurrentDownloads: Int
+    override var concurrentDownloads: Int
         get() = prefs.getInt("concurrent_downloads", 3)
         set(value) = prefs.edit { putInt("concurrent_downloads", value.coerceIn(1, 5)) }
 
@@ -95,12 +81,12 @@ class SettingsManager(context: Context) {
         get() = prefs.getBoolean("fuck_ai_mode", false)
         set(value) = prefs.edit { putBoolean("fuck_ai_mode", value) }
 
-    var downloadLyrics: Boolean
+    override var downloadLyrics: Boolean
         get() = prefs.getBoolean("download_lyrics", true)
         set(value) = prefs.edit { putBoolean("download_lyrics", value) }
 
     // --- Playlist Folder ---
-    var folderNamingFormat: FolderNamingFormat
+    override var folderNamingFormat: FolderNamingFormat
         get() {
             val name = prefs.getString("folder_naming_format", FolderNamingFormat.NONE.name)
                 ?: FolderNamingFormat.NONE.name
@@ -113,23 +99,23 @@ class SettingsManager(context: Context) {
         get() = folderNamingFormat != FolderNamingFormat.NONE
         set(value) = prefs.edit { putString("folder_naming_format", if (value) FolderNamingFormat.PLAYLIST_NAME.name else FolderNamingFormat.NONE.name) }
 
-    var enableWriteTags: Boolean
+    override var enableWriteTags: Boolean
         get() = prefs.getBoolean("enable_write_tags", false)
         set(value) = prefs.edit { putBoolean("enable_write_tags", value) }
 
-    var embedLyrics: Boolean
+    override var embedLyrics: Boolean
         get() = prefs.getBoolean("embed_lyrics", true)
         set(value) = prefs.edit { putBoolean("embed_lyrics", value) }
 
-    var saveTlLrc: Boolean
+    override var saveTlLrc: Boolean
         get() = prefs.getBoolean("save_tl_lrc", false)
         set(value) = prefs.edit { putBoolean("save_tl_lrc", value) }
 
-    var saveRomaLrc: Boolean
+    override var saveRomaLrc: Boolean
         get() = prefs.getBoolean("save_roma_lrc", false)
         set(value) = prefs.edit { putBoolean("save_roma_lrc", value) }
 
-    var saveYrc: Boolean
+    override var saveYrc: Boolean
         get() = prefs.getBoolean("save_yrc", false)
         set(value) = prefs.edit { putBoolean("save_yrc", value) }
 
@@ -137,7 +123,7 @@ class SettingsManager(context: Context) {
         get() = prefs.getString("custom_naming_template", "") ?: ""
         set(value) = prefs.edit { putString("custom_naming_template", value) }
 
-    var artistDelimiter: String
+    override var artistDelimiter: String
         get() = prefs.getString("artist_delimiter", "/") ?: "/"
         set(value) = prefs.edit { putString("artist_delimiter", value.replace("\\", "/")) }
 
@@ -223,7 +209,7 @@ class SettingsManager(context: Context) {
             .filter { !fuckAiMode || it !in aiQualities }
     }
 
-    fun buildFileName(songName: String, artists: String, qualityLabel: String, album: String = ""): String {
+    override fun buildFileName(songName: String, artists: String, qualityLabel: String, album: String): String {
         val template = customNamingTemplate
         if (template.isNotBlank()) {
             val result = template

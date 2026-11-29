@@ -1,14 +1,13 @@
 package com.qing.hachimi.downloader
 
-import android.content.Context
-import com.qing.hachimi.data.local.DownloadHistoryManager
+import com.qing.hachimi.data.local.DownloadHistoryStore
 import com.qing.hachimi.data.local.DownloadRecord
-import com.qing.hachimi.data.local.SettingsManager
+import com.qing.hachimi.data.local.DownloadSettings
 import com.qing.hachimi.data.model.SongTagMetadata
 import com.qing.hachimi.data.repository.NeteaseRepository.Companion.coverOriginalUrl
 import com.qing.hachimi.util.AppLogger
 import com.qing.hachimi.util.AudioTagger
-import com.qing.hachimi.util.StoragePermissionManager
+import com.qing.hachimi.util.StorageProbe
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -108,10 +107,10 @@ fun Collection<DownloadProgress>.sessionTotalProgress(sessionStartedAt: Long): F
 }
 
 class DownloadEngine(
-    private val context: Context,
-    private val settingsManager: SettingsManager,
+    private val settingsManager: DownloadSettings,
     private val applicationScope: CoroutineScope,
-    private val historyManager: DownloadHistoryManager
+    private val historyManager: DownloadHistoryStore,
+    private val platform: DownloadPlatform,
 ) {
 
     companion object {
@@ -207,7 +206,7 @@ class DownloadEngine(
     private fun ensureServiceRunning() {
         if (!serviceStarted) {
             serviceStarted = true
-            DownloadForegroundService.start(context)
+            platform.startForegroundService()
         }
     }
 
@@ -219,7 +218,7 @@ class DownloadEngine(
         }
         if (!hasActive && serviceStarted) {
             serviceStarted = false
-            DownloadForegroundService.stop(context)
+            platform.stopForegroundService()
         }
     }
 
@@ -228,11 +227,7 @@ class DownloadEngine(
         // Allow other apps (e.g. Lyrico) to read the downloaded file
         file.setReadable(true, true)
         // Scan into MediaStore so the file is indexed and accessible by other apps
-        try {
-            android.media.MediaScannerConnection.scanFile(
-                context, arrayOf(file.absolutePath), null, null
-            )
-        } catch (_: Exception) {}
+        platform.scanDownloadedFile(file)
         val record = DownloadRecord(
             songId = task.songId,
             songName = task.name,
@@ -386,7 +381,7 @@ class DownloadEngine(
 
         // 写入探测（非阻断）：记录兼容层授权状态，不阻塞下载流程。
         // 真正的权限不足由后续 IO 异常捕获，此处只做预警日志。
-        StoragePermissionManager.probeCanWrite(targetDir).also { writable ->
+        StorageProbe.probeCanWrite(targetDir).also { writable ->
             if (!writable) {
                 AppLogger.warn("startDownload: probe write failed, MANAGE_EXTERNAL_STORAGE may not be granted: ${targetDir.absolutePath}")
             }

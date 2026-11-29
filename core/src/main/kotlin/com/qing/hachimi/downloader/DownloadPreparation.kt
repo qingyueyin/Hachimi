@@ -2,7 +2,7 @@ package com.qing.hachimi.downloader
 
 import com.qing.hachimi.data.api.NeteaseApi
 import com.qing.hachimi.data.api.SongApi
-import com.qing.hachimi.data.local.SettingsManager
+import com.qing.hachimi.data.local.DownloadSettings
 import com.qing.hachimi.data.model.Song
 import com.qing.hachimi.data.model.SongTagMetadata
 import com.qing.hachimi.data.repository.NeteaseRepository
@@ -57,7 +57,7 @@ object DownloadPreparation {
     private data class PrepareOutcome(val success: Boolean, val error: String? = null)
 
     fun optionsFrom(
-        settings: SettingsManager,
+        settings: DownloadSettings,
         quality: String = settings.quality,
         qualityLabel: String = NeteaseApi.QUALITY_MAP[quality] ?: "标准",
         cookie: String? = null,
@@ -114,7 +114,7 @@ object DownloadPreparation {
     suspend fun enqueueSongs(
         songs: List<Song>,
         repository: NeteaseRepository,
-        settings: SettingsManager,
+        settings: DownloadSettings,
         engine: DownloadEngine,
         options: Options = optionsFrom(settings),
         urlProvider: suspend (Song) -> Result<Pair<String, String>> = {
@@ -141,7 +141,7 @@ object DownloadPreparation {
         song: Song,
         directory: File,
         repository: NeteaseRepository,
-        settings: SettingsManager,
+        settings: DownloadSettings,
         engine: DownloadEngine,
         options: Options,
         urlProvider: suspend (Song) -> Result<Pair<String, String>>,
@@ -225,7 +225,7 @@ object DownloadPreparation {
         formattedArtists: String,
         content: String,
         directory: File,
-        settings: SettingsManager,
+        settings: DownloadSettings,
         engine: DownloadEngine,
         options: Options,
     ) = withContext(Dispatchers.IO) {

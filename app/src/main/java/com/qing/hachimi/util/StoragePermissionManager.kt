@@ -44,23 +44,7 @@ object StoragePermissionManager {
      * 真实写入探测：在目标目录创建临时文件并删除。
      * 这是判断"能否真正落盘"的唯一可靠依据（兼容层开关状态可能失真）。
      */
-    fun probeCanWrite(dir: File): Boolean {
-        return try {
-            if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory) {
-                AppLogger.warn("[$TAG] probe: mkdirs failed ${dir.absolutePath}")
-                return false
-            }
-            val probe = File(dir, ".hachimi_probe_${System.currentTimeMillis()}.tmp")
-            probe.writeText("probe")
-            val ok = probe.exists() && probe.length() > 0L
-            probe.delete()
-            if (!ok) AppLogger.warn("[$TAG] probe: write failed in ${dir.absolutePath}")
-            ok
-        } catch (e: Exception) {
-            AppLogger.warn("[$TAG] probe write failed for ${dir.absolutePath}", e)
-            false
-        }
-    }
+    fun probeCanWrite(dir: File): Boolean = StorageProbe.probeCanWrite(dir)
 
     /**
      * 跳转授权页，三级降级：

@@ -2,13 +2,15 @@ package com.qing.hachimi.di
 
 import com.qing.hachimi.data.api.*
 import com.qing.hachimi.data.local.AccountHistoryManager
-import com.qing.hachimi.data.local.CookieManager
+import com.qing.hachimi.data.local.CookieProvider
 import com.qing.hachimi.data.local.DiscoveryCacheManager
-import com.qing.hachimi.data.local.DownloadHistoryManager
-import com.qing.hachimi.data.local.SettingsManager
+import com.qing.hachimi.data.local.DownloadHistoryStore
+import com.qing.hachimi.data.local.DownloadSettings
 import com.qing.hachimi.data.local.UpgradeHistoryManager
 import com.qing.hachimi.data.repository.NeteaseRepository
+import com.qing.hachimi.downloader.AndroidDownloadPlatform
 import com.qing.hachimi.downloader.DownloadEngine
+import com.qing.hachimi.downloader.DownloadPlatform
 import com.qing.hachimi.service.UpgradeService
 import com.qing.hachimi.ui.screens.DiscoverViewModel
 import com.qing.hachimi.ui.screens.SearchViewModel
@@ -53,9 +55,9 @@ val appModule = module {
 
     // Local data managers
     single { AccountHistoryManager(androidContext()) }
-    single { CookieManager(androidContext()) }
-    single { SettingsManager(androidContext()) }
-    single { DownloadHistoryManager(androidContext()) }
+    single { CookieManager(androidContext()) } bind CookieProvider::class
+    single { SettingsManager(androidContext()) } bind DownloadSettings::class
+    single { DownloadHistoryManager(androidContext()) } bind DownloadHistoryStore::class
     single { DiscoveryCacheManager(androidContext()) }
     single { UpgradeHistoryManager(androidContext()) }
 
@@ -92,7 +94,8 @@ val appModule = module {
     }
 
     // Download engine
-    single { DownloadEngine(androidContext(), get(), get(), get()) }
+    single { DownloadEngine(get(), get(), get(), get()) }
+    single<DownloadPlatform> { AndroidDownloadPlatform(androidContext()) }
 
     // 音质升级相关
     single { AudioQualityAnalyzer() }

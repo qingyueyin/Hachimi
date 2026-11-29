@@ -1,6 +1,5 @@
 package com.qing.hachimi.downloader
 
-import android.content.Context
 import com.qing.hachimi.data.local.DownloadHistoryManager
 import com.qing.hachimi.data.local.DownloadRecord
 import com.qing.hachimi.data.local.FolderNamingFormat
@@ -56,10 +55,10 @@ class DownloadEngineTest {
             `when`(enableWriteTags).thenReturn(true)
         }
         val engine = DownloadEngine(
-            mock(Context::class.java),
             settings,
             scope,
             mock(DownloadHistoryManager::class.java),
+            mock(DownloadPlatform::class.java),
         )
 
         try {
@@ -107,10 +106,10 @@ class DownloadEngineTest {
         }
         assertEquals(1, settings.concurrentDownloads)
         val engine = DownloadEngine(
-            mock(Context::class.java),
             settings,
             scope,
-            mock(DownloadHistoryManager::class.java)
+            mock(DownloadHistoryManager::class.java),
+            mock(DownloadPlatform::class.java),
         )
 
         try {
@@ -163,10 +162,10 @@ class DownloadEngineTest {
             `when`(enableWriteTags).thenReturn(false)
         }
         val engine = DownloadEngine(
-            mock(Context::class.java),
             settings,
             scope,
             mock(DownloadHistoryManager::class.java),
+            mock(DownloadPlatform::class.java),
         )
 
         try {
@@ -216,7 +215,7 @@ class DownloadEngineTest {
             `when`(enableWriteTags).thenReturn(false)
         }
         val history = mock(DownloadHistoryManager::class.java)
-        val engine = DownloadEngine(mock(Context::class.java), settings, scope, history)
+        val engine = DownloadEngine(settings, scope, history, mock(DownloadPlatform::class.java))
 
         try {
             engine.startDownload(
@@ -265,7 +264,7 @@ class DownloadEngineTest {
                 )
             )
         }
-        val engine = DownloadEngine(mock(Context::class.java), settings, scope, history)
+        val engine = DownloadEngine(settings, scope, history, mock(DownloadPlatform::class.java))
 
         try {
             assertEquals(DownloadStatus.COMPLETED, engine.progressMap.value[42]?.status)
@@ -300,7 +299,7 @@ class DownloadEngineTest {
             `when`(concurrentDownloads).thenReturn(1)
         }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val engine = DownloadEngine(mock(Context::class.java), settings, scope, history)
+        val engine = DownloadEngine(settings, scope, history, mock(DownloadPlatform::class.java))
 
         try {
             val progress = engine.progressMap.value[43]
@@ -329,7 +328,7 @@ class DownloadEngineTest {
             `when`(concurrentDownloads).thenReturn(1)
         }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val engine = DownloadEngine(mock(Context::class.java), settings, scope, history)
+        val engine = DownloadEngine(settings, scope, history, mock(DownloadPlatform::class.java))
 
         try {
             engine.dismissAllCompletedRecords()
@@ -364,10 +363,10 @@ class DownloadEngineTest {
             `when`(enableWriteTags).thenReturn(true)
         }
         val engine = DownloadEngine(
-            mock(Context::class.java),
             settings,
             scope,
             mock(DownloadHistoryManager::class.java),
+            mock(DownloadPlatform::class.java),
         )
 
         try {
@@ -412,10 +411,10 @@ class DownloadEngineTest {
             `when`(enableWriteTags).thenReturn(false)
         }
         val engine = DownloadEngine(
-            mock(Context::class.java),
             settings,
             scope,
             mock(DownloadHistoryManager::class.java),
+            mock(DownloadPlatform::class.java),
         )
 
         try {
