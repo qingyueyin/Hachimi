@@ -1,16 +1,17 @@
 package com.qing.hachimi.util
 
-import android.content.Context
-import android.content.pm.ApplicationInfo
-import android.os.Build
-import android.util.Log
 import java.io.File
 import java.io.FileWriter
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
 
+/**
+ * 应用日志：文件写入与格式化留在纯 JVM 内核，Android 的 logcat 由 [PlatformSink] 注入。
+ * 不注入 sink 时只写文件，行为与测试/桌面环境一致。
+ */
 object AppLogger {
     private const val TAG = "Hachimi"
     private const val LOG_DIR_NAME = "logs"
@@ -24,10 +25,25 @@ object AppLogger {
     private var logFile: File? = null
     private var crashFile: File? = null
     private var initialized = false
-    private var appContext: Context? = null
+    private var debuggable = true
+    private var versionName = "?"
+    private var deviceHeader = "unknown"
+    private var deviceSysLine = "unknown"
 
     private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private val lock = Any()
+
+    /** 平台日志出口：Android 侧接 android.util.Log，其他平台可接 stdout 或留空。 */
+    fun interface PlatformSink {
+        fun log(level: String, tag: String, message: String, error: Throwable?)
+    }
+
+    @Volatile
+    private var platformSink: PlatformSink? = null
+
+    fun installPlatformSink(sink: PlatformSink?) {
+        platformSink = sink
+    }
 
     /** Current navigation context – set by each screen for richer logs. */
     var currentScreen: String = "unknown"
@@ -83,11 +99,20 @@ object AppLogger {
 
     // ── Initialization ──
 
-    fun init(context: Context) {
+    fun init(
+        filesDir: File,
+        versionName: String = "?",
+        deviceHeader: String = "unknown",
+        deviceSysLine: String = deviceHeader,
+        debuggable: Boolean = true,
+    ) {
         if (initialized) return
-        appContext = context
+        this.versionName = versionName
+        this.deviceHeader = deviceHeader
+        this.deviceSysLine = deviceSysLine
+        this.debuggable = debuggable
 
-        logDir = File(context.filesDir, LOG_DIR_NAME).also { it.mkdirs() }
+        logDir = File(filesDir, LOG_DIR_NAME).also { it.mkdirs() }
         logFile = File(logDir, LOG_FILE_NAME)
         crashFile = File(logDir, CRASH_FILE_NAME)
         initialized = true
@@ -95,7 +120,7 @@ object AppLogger {
         rotateIfNeeded()
         installCrashHandler()
         writeToFile(formatSessionHeader())
-        info("[SYS] Device: ${Build.MANUFACTURER} ${Build.MODEL}, SDK ${Build.VERSION.SDK_INT}, ${Build.BRAND}")
+        info("[SYS] Device: $deviceSysLine")
     }
 
     // ── Crash Handler ──
@@ -103,11 +128,7 @@ object AppLogger {
     private fun installCrashHandler() {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            val sw = StringWriter()
-            val pw = PrintWriter(sw)
-            throwable.printStackTrace(pw)
-            pw.flush()
-            val stackTrace = sw.toString()
+            val stackTrace = stackTraceOf(throwable)
 
             val crashReport = buildString {
                 appendLine("=".repeat(88))
@@ -127,7 +148,7 @@ object AppLogger {
                     crashFile?.appendText(crashReport + "\n")
                 } catch (_: Exception) {}
             }
-            Log.e(TAG, crashReport)
+            logToLogcat("E", TAG, crashReport, null)
 
             defaultHandler?.uncaughtException(thread, throwable)
         }
@@ -135,13 +156,8 @@ object AppLogger {
 
     // ── Internal ──
 
-    private fun isDebuggable(): Boolean {
-        val ctx = appContext ?: return true
-        return ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-    }
-
     private fun write(level: String, msg: String, e: Throwable?) {
-        if (level == "D" && initialized && !isDebuggable()) return
+        if (level == "D" && initialized && !debuggable) return
 
         val screenTag = if (currentScreen != "unknown") "[$currentScreen] " else ""
         val line = formatLine(level, "$screenTag$msg")
@@ -166,16 +182,13 @@ object AppLogger {
     }
 
     private fun formatSessionHeader(): String {
-        val appCtx = appContext
-        val versionName = try { appCtx?.packageManager?.getPackageInfo(appCtx.packageName, 0)?.versionName ?: "?" }
-        catch (_: Exception) { "?" }
         val sep = "=".repeat(88)
         return buildString {
             appendLine(sep)
             appendLine("Hachimi Log Session")
             appendLine("started : ${dateFormat.format(Date())}")
             appendLine("version : $versionName")
-            appendLine("device  : ${Build.MANUFACTURER} ${Build.MODEL} (SDK ${Build.VERSION.SDK_INT})")
+            appendLine("device  : $deviceHeader")
             appendLine("file    : ${logFile?.absolutePath ?: "(not initialized)"}")
             appendLine("crash   : ${crashFile?.absolutePath ?: "(not initialized)"}")
             appendLine("format  : time | level | screen | module | message")
@@ -221,6 +234,10 @@ object AppLogger {
         .replace(Regex("\\s+"), "_")
         .uppercase(Locale.ROOT)
 
+    private fun logToLogcat(level: String, tag: String, message: String, e: Throwable?) {
+        platformSink?.log(level, tag, message, e)
+    }
+
     private fun formatExceptionBlock(e: Throwable): String {
         val sep = "-".repeat(88)
         return buildString {
@@ -229,18 +246,17 @@ object AppLogger {
             appendLine("type    : ${e::class.java.name}")
             appendLine("message : ${e.message ?: "(no message)"}")
             appendLine("stack   :")
-            appendLine(Log.getStackTraceString(e).trimEnd())
+            appendLine(stackTraceOf(e).trimEnd())
             append(sep)
         }
     }
 
-    private fun logToLogcat(level: String, tag: String, msg: String, e: Throwable?) {
-        when (level) {
-            "D" -> Log.d(tag, msg)
-            "I" -> Log.i(tag, msg)
-            "W" -> { Log.w(tag, msg); e?.let { Log.w(tag, it) } }
-            "E" -> { Log.e(tag, msg); e?.let { Log.e(tag, msg, it) } }
-        }
+    private fun stackTraceOf(e: Throwable): String {
+        val sw = StringWriter()
+        val pw = PrintWriter(sw)
+        e.printStackTrace(pw)
+        pw.flush()
+        return sw.toString()
     }
 
     private fun writeToFile(text: String) {

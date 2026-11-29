@@ -1,7 +1,10 @@
 package com.qing.hachimi
 
-import android.app.Application
 import android.util.Log
+import android.app.Application
+import android.content.pm.ApplicationInfo
+import android.os.Build
+import com.qing.hachimi.util.AndroidLogSink
 import coil3.ImageLoader
 import okio.Path.Companion.toPath
 import coil3.SingletonImageLoader
@@ -24,8 +27,16 @@ class App : Application() {
         super.onCreate()
 
         // Logger 初始化（含崩溃处理器）
-        runCatching { AppLogger.init(this) }
-            .onFailure { Log.e("Hachimi", "AppLogger.init failed", it) }
+        runCatching {
+            AppLogger.installPlatformSink(AndroidLogSink)
+            AppLogger.init(
+                filesDir = filesDir,
+                versionName = BuildConfig.VERSION_NAME,
+                deviceHeader = "${Build.MANUFACTURER} ${Build.MODEL} (SDK ${Build.VERSION.SDK_INT})",
+                deviceSysLine = "${Build.MANUFACTURER} ${Build.MODEL}, SDK ${Build.VERSION.SDK_INT}, ${Build.BRAND}",
+                debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
+            )
+        }.onFailure { Log.e("Hachimi", "AppLogger.init failed", it) }
 
         runCatching { TagOptionSingleton.getInstance().setAndroid(true) }
             .onFailure { Log.e("Hachimi", "jaudiotagger init failed", it) }
