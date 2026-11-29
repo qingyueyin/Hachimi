@@ -209,32 +209,17 @@ class SettingsManager(context: Context) : DownloadSettings {
             .filter { !fuckAiMode || it !in aiQualities }
     }
 
-    override fun buildFileName(songName: String, artists: String, qualityLabel: String, album: String): String {
-        val template = customNamingTemplate
-        if (template.isNotBlank()) {
-            val result = template
-                .replace("\${name}", songName)
-                .replace("\${artists}", artists)
-                .replace("\${album}", album)
-                .replace("\${quality}", if (qualityLabel.isNotBlank() && qualityLabel != "标准") "[$qualityLabel]" else "")
-            return sanitize(result)
-        }
-        val fmt = namingFormat
-        val base = when (fmt) {
-            NamingFormat.SONG_ARTIST -> "$songName - $artists"
-            NamingFormat.ARTIST_SONG -> "$artists - $songName"
-            NamingFormat.SONG_ARTIST_QUALITY -> "$songName - $artists [$qualityLabel]"
-            NamingFormat.ARTIST_SONG_QUALITY -> "$artists - $songName [$qualityLabel]"
-        }
-        return sanitize(base)
-    }
+    override fun buildFileName(songName: String, artists: String, qualityLabel: String, album: String): String =
+        DownloadNaming.buildFileName(
+            format = namingFormat,
+            template = customNamingTemplate,
+            songName = songName,
+            artists = artists,
+            qualityLabel = qualityLabel,
+            album = album,
+        )
 
     companion object {
-        fun sanitize(name: String): String {
-            return name.replace(Regex("""[<>:"/\\|?*]"""), "_")
-                .trim(' ', '.')
-                .take(200)
-                .ifEmpty { "unknown" }
-        }
+        fun sanitize(name: String): String = DownloadNaming.sanitize(name)
     }
 }
