@@ -8,18 +8,8 @@ object AndroidLogSink : AppLogger.PlatformSink {
         when (level) {
             "D" -> Log.d(tag, message)
             "I" -> Log.i(tag, message)
-            "W" -> if (error != null) {
-                Log.w(tag, message)
-                Log.w(tag, error)
-            } else {
-                Log.w(tag, message)
-            }
-            "E" -> if (error != null) {
-                Log.e(tag, message)
-                Log.e(tag, error)
-            } else {
-                Log.e(tag, message)
-            }
+            "W" -> Log.w(tag, message, error)
+            "E" -> Log.e(tag, message, error)
         }
     }
 }
