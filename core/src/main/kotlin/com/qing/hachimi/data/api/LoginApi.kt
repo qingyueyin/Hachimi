@@ -1,8 +1,8 @@
 package com.qing.hachimi.data.api
 
 import com.qing.hachimi.util.AppLogger
-import com.qing.hachimi.data.local.CookieManager
 import org.json.JSONObject
+import java.util.Base64
 
 class LoginApi(private val api: NeteaseApi) {
 
@@ -61,9 +61,16 @@ class LoginApi(private val api: NeteaseApi) {
         val xorKey = "3go8&\$8*3*3h0k(2)2"
         val xoredString = deviceId.mapIndexed { i, c -> (c.code xor xorKey[i % xorKey.length].code).toChar() }.joinToString("")
         val digest = java.security.MessageDigest.getInstance("MD5").digest(xoredString.toByteArray(Charsets.UTF_8))
-        val base64 = android.util.Base64.encodeToString(digest, android.util.Base64.DEFAULT).trim()
-        return android.util.Base64.encodeToString("$deviceId $base64".toByteArray(Charsets.UTF_8), android.util.Base64.DEFAULT).trim()
+        val base64 = androidCompatibleBase64(digest)
+        return androidCompatibleBase64("$deviceId $base64".toByteArray(Charsets.UTF_8))
     }
+
+    /**
+     * android.util.Base64.DEFAULT 的等价实现：标准字母表、保留 padding、每 76 字符换行、行分隔符为 \n。
+     * 接口对这段编码敏感，换编码器时必须保持字节一致。
+     */
+    private fun androidCompatibleBase64(data: ByteArray): String =
+        Base64.getMimeEncoder(76, byteArrayOf('\n'.code.toByte())).encodeToString(data).trim()
 
     private fun parseCookieString(cookieStr: String): Map<String, String> {
         return cookieStr.split(";").map { it.trim() }.filter { it.contains("=") }.mapNotNull { pair ->

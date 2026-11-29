@@ -451,7 +451,7 @@ data class StyleTag(
  * 明文接口返回 `result.allMatch`（关键词 + 类型）；部分关键词只返回 `result.songs`。
  * 这里统一成 [SearchSuggestion]，并去掉与输入完全相同的项。
  */
-internal fun parseSearchSuggestions(raw: String, keyword: String): List<SearchSuggestion> {
+fun parseSearchSuggestions(raw: String, keyword: String): List<SearchSuggestion> {
     val result = runCatching { JSONObject(raw).optJSONObject("result") }.getOrNull() ?: return emptyList()
     val allMatch = result.optJSONArray("allMatch")
     if (allMatch != null && allMatch.length() > 0) {

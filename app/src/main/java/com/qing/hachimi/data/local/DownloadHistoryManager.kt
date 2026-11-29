@@ -4,24 +4,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.qing.hachimi.util.AppLogger
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-@Serializable
-data class DownloadRecord(
-    val songId: Long,
-    val songName: String,
-    val artists: String = "",
-    val album: String = "",
-    val coverUrl: String = "",
-    val qualityLabel: String = "",
-    val filePath: String = "",
-    val timestamp: Long = System.currentTimeMillis()
-)
 
-class DownloadHistoryManager(context: Context) {
+class DownloadHistoryManager(context: Context) : DownloadHistoryStore {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("download_history", Context.MODE_PRIVATE)
@@ -31,7 +18,7 @@ class DownloadHistoryManager(context: Context) {
         encodeDefaults = true
     }
 
-    fun save(record: DownloadRecord) {
+    override fun save(record: DownloadRecord) {
         val list = loadAll().toMutableList()
         val existingIndex = list.indexOfFirst { it.songId == record.songId }
         if (existingIndex >= 0) {
@@ -44,7 +31,7 @@ class DownloadHistoryManager(context: Context) {
         AppLogger.debug("DownloadHistory: saved record for songId=${record.songId}, total=${list.size}")
     }
 
-    fun remove(songId: Long) {
+    override fun remove(songId: Long) {
         val list = loadAll().toMutableList()
         val removed = list.removeAll { it.songId == songId }
         if (removed) {
@@ -54,7 +41,7 @@ class DownloadHistoryManager(context: Context) {
         }
     }
 
-    fun loadAll(): List<DownloadRecord> {
+    override fun loadAll(): List<DownloadRecord> {
         val raw = prefs.getString(KEY_HISTORY, null) ?: return emptyList()
         return try {
             json.decodeFromString<List<DownloadRecord>>(raw)

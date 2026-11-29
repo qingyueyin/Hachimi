@@ -1,7 +1,7 @@
 package com.qing.hachimi.data.repository
 
 import com.qing.hachimi.data.api.*
-import com.qing.hachimi.data.local.CookieManager
+import com.qing.hachimi.data.local.CookieProvider
 import com.qing.hachimi.data.model.*
 import com.qing.hachimi.util.AppLogger
 import kotlinx.coroutines.CancellationException
@@ -23,7 +23,7 @@ private data class SearchBatch(
 
 class NeteaseRepository(
     private val api: NeteaseApi,
-    private val cookieManager: CookieManager,
+    private val cookieManager: CookieProvider,
     private val songApi: SongApi,
     private val playlistApi: PlaylistApi,
     private val searchApi: SearchApi,
@@ -448,7 +448,7 @@ class NeteaseRepository(
 
     fun loginApi(): LoginApi = loginApi
 
-    fun cookieManager(): CookieManager = cookieManager
+    fun cookieManager(): CookieProvider = cookieManager
 
     // ── Discovery methods ──
 

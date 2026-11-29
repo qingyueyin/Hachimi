@@ -9,7 +9,7 @@ import androidx.security.crypto.MasterKeys
 import com.qing.hachimi.util.AppLogger
 import kotlinx.coroutines.CompletableDeferred
 
-class CookieManager(context: Context) {
+class CookieManager(context: Context) : CookieProvider {
 
     private val legacyPrefs: SharedPreferences =
         context.getSharedPreferences("hachimi_prefs", Context.MODE_PRIVATE)
@@ -68,7 +68,7 @@ class CookieManager(context: Context) {
         return result
     }
 
-    fun isLoggedIn(): Boolean {
+    override fun isLoggedIn(): Boolean {
         val cookies = getCookies()
         return cookies["MUSIC_U"].orEmpty().isNotBlank()
     }
@@ -109,7 +109,7 @@ class CookieManager(context: Context) {
      * This ensures API calls that require authentication (like getSongUrl) work even
      * without user login, using the anonymous token obtained at startup.
      */
-    fun getCookiesWithAnonFallback(): Map<String, String> {
+    override fun getCookiesWithAnonFallback(): Map<String, String> {
         val cookies = getCookies()
         if (cookies["MUSIC_U"].orEmpty().isNotBlank()) {
             AppLogger.debug("[Cookie] getCookiesWithAnonFallback: using logged-in cookies (MUSIC_U len=${cookies["MUSIC_U"]?.length ?: 0})")
