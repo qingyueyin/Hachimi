@@ -61,6 +61,8 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "com.qing.hachimi.desktop.MainKt"
+        // 命令行实验入口要能在 UTF-8 终端里直接读输出
+        jvmArgs += listOf("-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8")
 
         nativeDistributions {
             packageName = "Hachimi"

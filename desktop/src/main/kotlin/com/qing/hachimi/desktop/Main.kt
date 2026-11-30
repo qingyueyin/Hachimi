@@ -48,6 +48,7 @@ import com.qing.hachimi.desktop.data.CloseBehavior
 import com.qing.hachimi.desktop.data.ThemeMode
 import com.qing.hachimi.desktop.data.WindowBounds
 import com.qing.hachimi.desktop.data.WindowStateStore
+import com.qing.hachimi.desktop.experiment.ExperimentMain
 import com.qing.hachimi.desktop.login.CoreQrTransport
 import com.qing.hachimi.desktop.login.LoginPage
 import com.qing.hachimi.desktop.login.QrLoginState
@@ -117,6 +118,11 @@ private suspend fun runLoginSmoke(): Int {
 }
 
 fun main(args: Array<String>) {
+    // 无界面实验下载器：`--experiment` 路由到 ExperimentMain，不创建窗口、不抢单实例锁。
+    if (args.contains("--experiment")) {
+        exitProcess(ExperimentMain.run(args))
+    }
+
     // 供构建脚本与 CI 在无窗口环境验证 :core 能在桌面 classpath 上运行。
     if (args.contains("--smoke")) {
         println("$WINDOW_TITLE $APP_VERSION")
