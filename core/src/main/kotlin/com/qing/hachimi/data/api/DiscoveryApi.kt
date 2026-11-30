@@ -106,6 +106,7 @@ class DiscoveryApi(private val api: NeteaseApi) {
             artists = artists.names(),
             album = albumName,
             coverUrl = coverUrl.ifBlank { fallbackCover },
+            duration = item.optLong("dt"),
         )
     }
 

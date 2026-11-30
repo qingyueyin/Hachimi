@@ -84,15 +84,24 @@ internal object DownloadFailure {
     const val STORAGE = "无法保存文件，请检查存储权限"
     const val INTERRUPTED = "下载中断"
     const val NETWORK_SECURITY = "下载被网络安全策略拦截（链接是明文 http 或证书异常）"
+    const val RISK_CONTROL = "网易云风控拦截（-460），请稍后再试"
+    const val NO_PERMISSION = "无播放权限（404），可能是 VIP 专享或已下架"
+    const val LINK_EXPIRED = "下载链接已失效（403），需要重新获取"
 
     /**
      * 按异常类型给个能指方向的原因。
      * 原来所有 IOException 都算「存储权限」问题，明文拦截、握手失败也被指去查权限，方向是错的。
      */
-    fun of(error: Throwable): String = when (error) {
-        is java.net.UnknownServiceException, is javax.net.ssl.SSLException -> NETWORK_SECURITY
-        is java.io.FileNotFoundException, is SecurityException -> STORAGE
-        else -> NETWORK
+    fun of(error: Throwable): String {
+        val message = error.message.orEmpty()
+        return when {
+            message.contains("-460") || message.contains("风控") -> RISK_CONTROL
+            message.contains("404") || message.contains("无播放权限") -> NO_PERMISSION
+            message.contains("403") || message.contains("Forbidden", ignoreCase = true) -> LINK_EXPIRED
+            error is java.net.UnknownServiceException || error is javax.net.ssl.SSLException -> NETWORK_SECURITY
+            error is java.io.FileNotFoundException || error is SecurityException -> STORAGE
+            else -> NETWORK
+        }
     }
 }
 
@@ -111,6 +120,8 @@ class DownloadEngine(
     private val applicationScope: CoroutineScope,
     private val historyManager: DownloadHistoryStore,
     private val platform: DownloadPlatform,
+    /** 整个进程同时打开的 CDN 连接上限；null 表示沿用旧行为（每首歌 4 个分片）。 */
+    private val cdnConcurrencyLimit: Int? = null,
 ) {
 
     companion object {
@@ -151,6 +162,7 @@ class DownloadEngine(
         var lyrics: String? = null,
         val tagMetadata: SongTagMetadata = SongTagMetadata(),
         val persistHistory: Boolean = true,
+        val fileNameSuffix: String = "",
         val createdAtMillis: Long,
         @Volatile var metadataStatus: MetadataStatus = MetadataStatus.NOT_REQUESTED,
         @Volatile var errorMessage: String? = null,
@@ -166,6 +178,8 @@ class DownloadEngine(
     private val timings = ConcurrentHashMap<Long, TaskTiming>()
     private val completedFilePaths = ConcurrentHashMap<Long, File>()
     private var semaphore = Semaphore(settingsManager.concurrentDownloads)
+    private val cdnSemaphore = cdnConcurrencyLimit?.takeIf { it > 0 }?.let { Semaphore(it) }
+    private val speedLimiter = SpeedLimiter { settingsManager.speedLimitKBps }
     private val chunkCount = 4
     private var currentMaxConcurrent = settingsManager.concurrentDownloads
     private var serviceStarted = false
@@ -314,7 +328,9 @@ class DownloadEngine(
         /** 接口返回的音频格式（flac/mp3…），非空时优先于从链接猜扩展名 */
         expectedFormat: String? = null,
         applyFolderGrouping: Boolean = true,
-        persistHistory: Boolean = true
+        persistHistory: Boolean = true,
+        /** 文件名后缀，用于重名自动重命名（如 " (2)"）；默认空串，Android 行为不变。 */
+        fileNameSuffix: String = ""
     ) {
         AppLogger.debug("startDownload: songId=$songId, name=$name, url=${sanitizeUrlForLog(url)}, hasCookie=${cookie != null}, overwrite=$overwrite")
         // Skip if already in a terminal state
@@ -347,7 +363,7 @@ class DownloadEngine(
         }
 
         val ext = expectedFormat?.takeIf { it.isNotBlank() }?.let { "." + it } ?: extractFileExtension(url)
-        val fileName = settingsManager.buildFileName(name, artists, qualityLabel, album) + ext
+        val fileName = settingsManager.buildFileName(name, artists, qualityLabel, album) + fileNameSuffix + ext
         val file = File(targetDir, fileName)
 
         // Only skip if file exists AND size > 0 (already downloaded)
@@ -398,6 +414,7 @@ class DownloadEngine(
             lyrics = lyrics,
             tagMetadata = tagMetadata,
             persistHistory = persistHistory,
+            fileNameSuffix = fileNameSuffix,
             createdAtMillis = createdAtMillis,
         )
         tasks[songId] = task
@@ -656,12 +673,19 @@ class DownloadEngine(
             return resumeFrom
         }
 
-val request = downloadRequest(url)
+        val request = downloadRequest(url)
             .newBuilder()
             .header("Range", "bytes=$actualStart-$end")
             .build()
 
-        val response = client.newCall(request).execute()
+        var cdnPermitHeld = false
+        val response = try {
+            cdnSemaphore?.let { it.acquire(); cdnPermitHeld = true }
+            client.newCall(request).execute()
+        } catch (e: Exception) {
+            if (cdnPermitHeld) cdnSemaphore?.release()
+            throw e
+        }
         try {
             if (!response.isSuccessful) {
                 AppLogger.error("[Chunk $index] Failed: HTTP ${response.code}, Range: bytes=$actualStart-$end")
@@ -687,6 +711,7 @@ val request = downloadRequest(url)
                         }
                         raf.write(buffer, 0, bytesRead)
                         downloaded += bytesRead
+                        speedLimiter.acquire(bytesRead)
                     }
                 }
             }
@@ -697,6 +722,7 @@ val request = downloadRequest(url)
             return downloaded
         } finally {
             response.close()
+            if (cdnPermitHeld) cdnSemaphore?.release()
         }
     }
 
@@ -717,42 +743,49 @@ val request = downloadRequest(url)
                 val request = downloadRequest(url)
                 AppLogger.debug("[SingleStream] Starting: file=${file.name}, attempt=$attempt, url=${sanitizeUrlForLog(url)}")
 
-                client.newCall(request).execute().use { response ->
-                    AppLogger.debug("[SingleStream] Response: code=${response.code}, contentLength=${response.body.contentLength()}")
+                var cdnPermitHeld = false
+                try {
+                    cdnSemaphore?.let { it.acquire(); cdnPermitHeld = true }
+                    client.newCall(request).execute().use { response ->
+                        AppLogger.debug("[SingleStream] Response: code=${response.code}, contentLength=${response.body.contentLength()}")
 
-                    if (!response.isSuccessful) {
-                        AppLogger.error("[SingleStream] Failed with code ${response.code}")
-                        lastError = Exception("HTTP ${response.code}")
-                        continue // retry
-                    }
-                    val body = response.body
-                    val totalBytes = body.contentLength()
-                    if (totalBytes > 0) task.totalBytes = totalBytes
-                    updateStatus(task, DownloadStatus.DOWNLOADING)
+                        if (!response.isSuccessful) {
+                            AppLogger.error("[SingleStream] Failed with code ${response.code}")
+                            lastError = Exception("HTTP ${response.code}")
+                            continue // retry
+                        }
+                        val body = response.body
+                        val totalBytes = body.contentLength()
+                        if (totalBytes > 0) task.totalBytes = totalBytes
+                        updateStatus(task, DownloadStatus.DOWNLOADING)
 
-                    file.outputStream().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        body.byteStream().use { input ->
-                            var bytesRead: Int
-                            while (input.read(buffer).also { bytesRead = it } != -1) {
-                                currentCoroutineContext().ensureActive()
-                                if (task.status == DownloadStatus.CANCELLED) {
-                                    file.delete()
-                                    return
-                                }
-                                while (task.status == DownloadStatus.PAUSED) {
-                                    delay(200)
+                        file.outputStream().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            body.byteStream().use { input ->
+                                var bytesRead: Int
+                                while (input.read(buffer).also { bytesRead = it } != -1) {
+                                    currentCoroutineContext().ensureActive()
                                     if (task.status == DownloadStatus.CANCELLED) {
                                         file.delete()
                                         return
                                     }
+                                    while (task.status == DownloadStatus.PAUSED) {
+                                        delay(200)
+                                        if (task.status == DownloadStatus.CANCELLED) {
+                                            file.delete()
+                                            return
+                                        }
+                                    }
+                                    output.write(buffer, 0, bytesRead)
+                                    task.downloadedBytes += bytesRead
+                                    speedLimiter.acquire(bytesRead)
+                                    updateProgress(task)
                                 }
-                                output.write(buffer, 0, bytesRead)
-                                task.downloadedBytes += bytesRead
-                                updateProgress(task)
                             }
                         }
                     }
+                } finally {
+                    if (cdnPermitHeld) cdnSemaphore?.release()
                 }
                 // Success
                 task.metadataStatus = writeAudioTags(task)
@@ -824,7 +857,7 @@ val request = downloadRequest(url)
 
     fun resumeDownload(songId: Long) {
         val task = tasks[songId] ?: return
-        val fileName = settingsManager.buildFileName(task.name, task.artists, task.qualityLabel, task.album) + task.fileExtension
+        val fileName = settingsManager.buildFileName(task.name, task.artists, task.qualityLabel, task.album) + task.fileNameSuffix + task.fileExtension
         when (task.status) {
             DownloadStatus.PAUSED -> {
                 task.status = DownloadStatus.DOWNLOADING

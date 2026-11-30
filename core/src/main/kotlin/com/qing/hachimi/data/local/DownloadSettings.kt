@@ -15,6 +15,10 @@ interface DownloadSettings {
     val concurrentDownloads: Int
     val folderNamingFormat: FolderNamingFormat
 
+    /** 单条下载限速（KB/s），0 表示不限速。默认 0，Android 侧无需改动。 */
+    val speedLimitKBps: Int
+        get() = 0
+
     fun getEffectiveDownloadDir(): File
 
     fun buildFileName(

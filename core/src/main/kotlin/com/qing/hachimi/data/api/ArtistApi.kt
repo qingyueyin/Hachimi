@@ -100,6 +100,7 @@ class ArtistApi(private val api: NeteaseApi) {
                 artists = artists.names(),
                 album = album?.optString("name").orEmpty(),
                 coverUrl = album?.optString("picUrl").orEmpty(),
+                duration = song.optLong("dt"),
             )
         }.distinctBy { it.id }
     }

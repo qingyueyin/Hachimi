@@ -436,7 +436,8 @@ class NeteaseRepository(
                     name = detail.name,
                     artists = detail.artists,
                     album = detail.album,
-                    coverUrl = normalizeCoverUrl(detail.coverUrl)
+                    coverUrl = normalizeCoverUrl(detail.coverUrl),
+                    duration = detail.duration
                 )
             )
         } catch (e: Exception) {
@@ -602,7 +603,8 @@ class NeteaseRepository(
                         (0 until ar.length()).joinToString("、") { ar.getJSONObject(it).optString("name") }
                     } else "",
                     album = al?.optString("name") ?: "",
-                    coverUrl = normalizeCoverUrl(al?.optString("picUrl") ?: "")
+                    coverUrl = normalizeCoverUrl(al?.optString("picUrl") ?: ""),
+                    duration = s.optLong("dt")
                 )
             }
             Result.success(songs)
@@ -758,7 +760,7 @@ class NeteaseRepository(
         }
     }
 
-    private fun toSong(it: PlaylistApi.SongInfo) = Song(it.id, it.name, it.artists, it.album, normalizeCoverUrl(it.coverUrl))
+    private fun toSong(it: PlaylistApi.SongInfo) = Song(it.id, it.name, it.artists, it.album, normalizeCoverUrl(it.coverUrl), it.duration)
 
     private fun toRecordEntry(it: ListenDataApi.RecordEntry) =
         it.copy(song = it.song.copy(coverUrl = normalizeCoverUrl(it.song.coverUrl)))

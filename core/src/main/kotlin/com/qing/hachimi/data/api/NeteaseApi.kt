@@ -83,6 +83,7 @@ class NeteaseApi(internal val client: OkHttpClient) {
         cookies: Map<String, String>,
         callTimeoutMs: Long? = null,
     ): Response {
+        ApiThrottle.acquire()
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
@@ -107,6 +108,7 @@ class NeteaseApi(internal val client: OkHttpClient) {
         callTimeoutMs: Long? = null,
         userAgent: String = EAPI_USER_AGENT,
     ): String {
+        ApiThrottle.acquire()
         val params = NeteaseCrypto.encryptParams("/eapi/$path", payload)
         val now = System.currentTimeMillis()
         // cookies first, then override platform fields (matching weapi cookie order)
@@ -150,6 +152,7 @@ class NeteaseApi(internal val client: OkHttpClient) {
     }
 
     fun eapiPostRaw(path: String, payload: String, cookies: Map<String, String>): Response {
+        ApiThrottle.acquire()
         val params = NeteaseCrypto.encryptParams("/eapi/$path", payload)
         val now = System.currentTimeMillis()
         val extendedCookies = mutableMapOf<String, String>().apply {
@@ -216,6 +219,7 @@ class NeteaseApi(internal val client: OkHttpClient) {
         cookies: Map<String, String>,
         callTimeoutMs: Long? = null,
     ): String {
+        ApiThrottle.acquire()
         // WEAPI: csrf_token must ALWAYS be in the encrypted data (even if empty),
         // matching api-enhanced's request.js weapi handling
         val finalPayload = try {
@@ -266,6 +270,7 @@ class NeteaseApi(internal val client: OkHttpClient) {
         cookies: Map<String, String>,
         callTimeoutMs: Long? = null,
     ): String {
+        ApiThrottle.acquire()
         val call = client.newCall(Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)

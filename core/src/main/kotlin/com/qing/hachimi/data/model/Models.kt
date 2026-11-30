@@ -81,7 +81,9 @@ data class Song(
     val name: String,
     val artists: String,
     val album: String,
-    val coverUrl: String
+    val coverUrl: String,
+    /** 时长（毫秒）；接口没给时为 0。桌面端用它估算下载体积。 */
+    val duration: Long = 0
 )
 
 data class ArtistResult(

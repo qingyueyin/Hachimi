@@ -46,7 +46,8 @@ class SearchApi(private val api: NeteaseApi) {
                     (0 until ar.length()).joinToString("、") { ar.getJSONObject(it).optString("name") }
                 } else "",
                 album = al?.optString("name") ?: "",
-                coverUrl = al?.optString("picUrl") ?: ""
+                coverUrl = al?.optString("picUrl") ?: "",
+                duration = s.optLong("dt")
             )
         }
         val total = result.optInt("songCount", list.size)
