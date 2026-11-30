@@ -121,3 +121,9 @@ fastlane/README.md
 # 本机进度记录，不提交
 PROGRESS.md
 PROGRESS-archive.md
+
+# 会话工具产物
+.deja/
+
+# jpackage 中间产物
+/Hachimi-*.wxs

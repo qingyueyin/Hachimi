@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 rootProject.name = "Hachimi"
 include(":core")
 include(":app")
+include(":desktop")
