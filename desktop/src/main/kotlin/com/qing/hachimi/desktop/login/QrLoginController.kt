@@ -109,7 +109,16 @@ internal class QrLoginController(
             nickname = profile?.nickname.orEmpty(),
             avatarUrl = profile?.avatarUrl.orEmpty(),
         )
-        runCatching { withContext(Dispatchers.IO) { store.save(session) } }
+        // 落盘失败要让用户看见：登录态没写进本机，重启后就得重新扫码。
+        val saveError = runCatching {
+            withContext(Dispatchers.IO) { store.save(session) }
+        }.exceptionOrNull()
+        if (saveError != null) {
+            _state.value = QrLoginState.Failed(
+                "登录成功但保存登录态失败（${saveError.message ?: saveError::class.simpleName}），请重新扫码",
+            )
+            return
+        }
         _state.value = QrLoginState.Success(session)
     }
 

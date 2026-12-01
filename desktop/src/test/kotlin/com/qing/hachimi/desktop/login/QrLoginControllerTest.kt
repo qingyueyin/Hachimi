@@ -130,6 +130,23 @@ class QrLoginControllerTest {
     }
 
     @Test
+    fun `落盘失败时提示用户而不是静默成功`() = runTest {
+        val transport = FakeTransport(
+            keys = mutableListOf("key-1"),
+            polls = mutableListOf(QrPollResponse(code = 803, cookies = mapOf("MUSIC_U" to "music-u"))),
+        )
+        val store = FakeStore(failSave = true)
+        val controller = QrLoginController(transport, store)
+
+        controller.start()
+        controller.pollOnce()
+
+        val failed = controller.state.value as QrLoginState.Failed
+        assertTrue(failed.message.contains("保存登录态失败"))
+        assertNull(store.session)
+    }
+
+    @Test
     fun `退出登录清空落盘并重新出码`() = runTest {
         val store = FakeStore(LoginSession(cookies = mapOf("MUSIC_U" to "saved")))
         val transport = FakeTransport(
@@ -221,10 +238,14 @@ class QrLoginControllerTest {
         }
     }
 
-    private class FakeStore(var session: LoginSession? = null) : LoginStore {
+    private class FakeStore(
+        var session: LoginSession? = null,
+        private val failSave: Boolean = false,
+    ) : LoginStore {
         override fun load(): LoginSession? = session
 
         override fun save(session: LoginSession) {
+            if (failSave) error("磁盘已满")
             this.session = session
         }
 
