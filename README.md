@@ -118,6 +118,8 @@ HACHIMI_KEY_ALIAS=hachimi
 
 密钥库默认路径：`app/release.keystore`（已被 `.gitignore` 忽略）。
 
+> 1.1.x 及更早版本的安装包由另一把密钥签名，无法覆盖安装 1.2.x。升级步骤与备份指引见 [从 1.1.x 升级](docs/notes/UPGRADE-SIGNING-2026-12-01.md)。
+
 ## 目录结构
 
 ```
