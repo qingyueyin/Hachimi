@@ -147,6 +147,54 @@ class QrLoginControllerTest {
         assertEquals("key-new", (controller.state.value as QrLoginState.Waiting).key)
     }
 
+    @Test
+    fun `从手机备份导入后落盘并刷新昵称`() = runTest {
+        val store = FakeStore()
+        val controller = QrLoginController(FakeTransport(mutableListOf(), mutableListOf()), store)
+
+        val result = controller.importBackup(
+            "=== Hachimi 账户数据 ===\n" +
+                "[MUSIC_U]\nmusic-u\n" +
+                "[__csrf]\ncsrf\n" +
+                "[用户ID]\n7\n",
+        )
+
+        assertTrue(result.isSuccess)
+        val success = controller.state.value as QrLoginState.Success
+        assertEquals("music-u", success.session.cookies["MUSIC_U"])
+        assertEquals("测试用户", success.session.nickname)
+        assertEquals(42L, success.session.userId)
+        assertEquals("music-u", store.session?.cookies?.get("MUSIC_U"))
+    }
+
+    @Test
+    fun `导入后刷新昵称失败仍保持已登录`() = runTest {
+        val store = FakeStore()
+        val controller = QrLoginController(
+            FakeTransport(mutableListOf(), mutableListOf(), profileFails = true),
+            store,
+        )
+
+        val result = controller.importBackup("[MUSIC_U]\nmusic-u\n[用户ID]\n7\n")
+
+        assertTrue(result.isSuccess)
+        val success = controller.state.value as QrLoginState.Success
+        assertEquals(7L, success.session.userId)
+        assertEquals("", success.session.nickname)
+        assertEquals("music-u", store.session?.cookies?.get("MUSIC_U"))
+    }
+
+    @Test
+    fun `导入无法解析的备份返回原因且不改登录态`() = runTest {
+        val controller = QrLoginController(FakeTransport(mutableListOf(), mutableListOf()), FakeStore())
+
+        val result = controller.importBackup("这里没有任何 cookie")
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("MUSIC_U"))
+        assertTrue(controller.state.value is QrLoginState.Preparing)
+    }
+
     private class FakeTransport(
         private val keys: MutableList<String>,
         private val polls: MutableList<QrPollResponse>,

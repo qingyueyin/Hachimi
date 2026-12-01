@@ -73,6 +73,30 @@ internal class QrLoginController(
         refresh()
     }
 
+    /**
+     * 用手机端导出的账户文本登录：解析 → 落盘 → 进入已登录，再顺手刷新昵称头像。
+     * 刷新失败只影响昵称头像，不影响已经生效的登录态。
+     */
+    suspend fun importBackup(text: String): Result<Unit> = mutex.withLock {
+        val session = AccountBackup.parse(text).getOrElse { error ->
+            return@withLock Result.failure(error)
+        }
+        val saveError = runCatching {
+            withContext(Dispatchers.IO) { store.save(session) }
+        }.exceptionOrNull()
+        if (saveError != null) {
+            return@withLock Result.failure(
+                IllegalStateException(
+                    "保存登录态失败：${saveError.message ?: saveError::class.simpleName}",
+                    saveError,
+                ),
+            )
+        }
+        _state.value = QrLoginState.Success(session)
+        refreshProfile(session)
+        Result.success(Unit)
+    }
+
     private suspend fun completeLogin(cookies: Map<String, String>) {
         if (cookies["MUSIC_U"].isNullOrBlank()) {
             _state.value = QrLoginState.Failed("登录成功但没拿到 MUSIC_U，未保存登录态")

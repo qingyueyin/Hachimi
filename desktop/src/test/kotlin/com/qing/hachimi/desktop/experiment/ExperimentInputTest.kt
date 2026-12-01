@@ -51,6 +51,25 @@ class ExperimentInputTest {
     }
 
     @Test
+    fun `cookie file accepts phone export text`() {
+        val dir = tempDir()
+        try {
+            val file = File(dir, "cookies.txt")
+            file.writeText(
+                "=== Hachimi 账户数据 ===\n\n" +
+                    "[MUSIC_U]\nfake-u\n\n" +
+                    "[真实账号]\n不存在的节会被忽略\n\n" +
+                    "[完整Cookie]\nMUSIC_U=fake-u; __csrf=c\n",
+                Charsets.UTF_8,
+            )
+            val cookies = CookieFile.read(file)
+            assertEquals(mapOf("MUSIC_U" to "fake-u", "__csrf" to "c"), cookies)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `cookie file rejects non-object json`() {
         val dir = tempDir()
         try {

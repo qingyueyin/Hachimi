@@ -446,6 +446,7 @@ private fun extractDroppedText(event: DropTargetDropEvent): String? {
 
 @Composable
 private fun AccountPage(container: DesktopAppContainer) {
+    val settings by container.settingsStore.settings.collectAsState()
     Column(Modifier.fillMaxSize()) {
         Text(
             "账号",
@@ -458,6 +459,6 @@ private fun AccountPage(container: DesktopAppContainer) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
         )
-        LoginPage(container.loginController)
+        LoginPage(container.loginController, settings.themeMode)
     }
 }

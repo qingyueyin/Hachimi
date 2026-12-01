@@ -1,16 +1,26 @@
 package com.qing.hachimi.desktop.login
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,9 +35,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindow
+import androidx.compose.ui.window.rememberDialogState
+import com.qing.hachimi.desktop.data.ThemeMode
+import com.qing.hachimi.desktop.ui.HachimiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -37,8 +54,6 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import javax.imageio.ImageIO
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 
 internal const val POLL_INTERVAL_MS = 2_000L
 
@@ -47,9 +62,10 @@ internal const val POLL_INTERVAL_MS = 2_000L
  * 二维码只用 :core 拿到的 key 在本机渲染，不做接口层二次封装。
  */
 @Composable
-internal fun LoginPage(controller: QrLoginController) {
+internal fun LoginPage(controller: QrLoginController, themeMode: ThemeMode) {
     val state by controller.state.collectAsState()
     val scope = rememberCoroutineScope()
+    var showImport by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { controller.start() }
 
@@ -104,6 +120,109 @@ internal fun LoginPage(controller: QrLoginController) {
                 Spacer(Modifier.height(20.dp))
                 Button(onClick = { scope.launch { controller.refresh() } }) {
                     Text("重试")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+        HorizontalDivider(Modifier.width(240.dp))
+        Spacer(Modifier.height(16.dp))
+        OutlinedButton(onClick = { showImport = true }) {
+            Text("从手机备份导入")
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "手机上「设置 → 账户 → 导出备份数据 → 复制」，然后粘到这里。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+
+    if (showImport) {
+        ImportBackupDialog(
+            controller = controller,
+            themeMode = themeMode,
+            onClose = { showImport = false },
+        )
+    }
+}
+
+@Composable
+private fun ImportBackupDialog(
+    controller: QrLoginController,
+    themeMode: ThemeMode,
+    onClose: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var text by remember { mutableStateOf("") }
+    var importing by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val dialogState = rememberDialogState(size = DpSize(680.dp, 560.dp))
+
+    DialogWindow(
+        onCloseRequest = { if (!importing) onClose() },
+        state = dialogState,
+        title = "从手机备份导入",
+    ) {
+        HachimiTheme(themeMode) {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(18.dp)) {
+                    Text("从手机备份导入", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "手机端：设置 → 账户 → 导出备份数据 → 复制，然后把整段文本粘到下面。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = {
+                            text = it
+                            error = null
+                        },
+                        modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp),
+                        minLines = 6,
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        placeholder = { Text("=== Hachimi 账户数据 ===\n[MUSIC_U]\n…") },
+                        enabled = !importing,
+                    )
+                    error?.let {
+                        Text(
+                            it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = onClose, enabled = !importing) { Text("取消") }
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                importing = true
+                                error = null
+                                scope.launch {
+                                    controller.importBackup(text).fold(
+                                        onSuccess = { onClose() },
+                                        onFailure = { error = it.message ?: "导入失败" },
+                                    )
+                                    importing = false
+                                }
+                            },
+                            enabled = !importing && text.isNotBlank(),
+                        ) {
+                            if (importing) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(if (importing) "导入中…" else "导入")
+                        }
+                    }
                 }
             }
         }
