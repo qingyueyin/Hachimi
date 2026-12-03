@@ -57,7 +57,7 @@ class LoginApi(private val api: NeteaseApi) {
         return (1..52).map { hexChars.random() }.joinToString("")
     }
 
-    private fun encodeDeviceId(deviceId: String): String {
+    internal fun encodeDeviceId(deviceId: String): String {
         val xorKey = "3go8&\$8*3*3h0k(2)2"
         val xoredString = deviceId.mapIndexed { i, c -> (c.code xor xorKey[i % xorKey.length].code).toChar() }.joinToString("")
         val digest = java.security.MessageDigest.getInstance("MD5").digest(xoredString.toByteArray(Charsets.UTF_8))
@@ -69,7 +69,7 @@ class LoginApi(private val api: NeteaseApi) {
      * android.util.Base64.DEFAULT 的等价实现：标准字母表、保留 padding、每 76 字符换行、行分隔符为 \n。
      * 接口对这段编码敏感，换编码器时必须保持字节一致。
      */
-    private fun androidCompatibleBase64(data: ByteArray): String =
+    internal fun androidCompatibleBase64(data: ByteArray): String =
         Base64.getMimeEncoder(76, byteArrayOf('\n'.code.toByte())).encodeToString(data).trim()
 
     private fun parseCookieString(cookieStr: String): Map<String, String> {

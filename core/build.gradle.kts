@@ -22,4 +22,8 @@ dependencies {
 
     // Android 运行时自带 org.json；纯 JVM 侧只在编译期需要它，避免往 APK 里塞重复实现。
     compileOnly(libs.json)
+
+    testImplementation(libs.junit)
+    // core 的 org.json 是 compileOnly，测试 classpath 需要单独补一份实现。
+    testImplementation(libs.json)
 }
