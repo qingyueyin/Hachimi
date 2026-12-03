@@ -128,6 +128,5 @@ PROGRESS-archive.md
 # jpackage 中间产物
 /Hachimi-*.wxs
 
-# 内部工作笔记，不发布（只留 README 引用的升级说明）
-docs/notes/*
-!docs/notes/UPGRADE-SIGNING-2026-12-01.md
+# 内部工作笔记，不发布（用户可见的升级说明放仓库根）
+docs/
