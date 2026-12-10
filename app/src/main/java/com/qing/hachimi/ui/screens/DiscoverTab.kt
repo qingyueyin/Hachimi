@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import com.qing.hachimi.ui.navigation.NavKey2
-import com.qing.hachimi.ui.navigation.syncNavStack
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavKey
@@ -169,14 +168,11 @@ fun DiscoverTab(
     // 顶栏高度由 Miuix TopAppBar 决定，一级页和二级页统一使用 Scaffold 给的内边距
     val primaryPadding = innerPadding
     val contextPadding = innerPadding
-    // 导航栈由 ViewModel 持有；这里只负责把它映射成 NavDisplay 需要的可变列表。
-    // 返回手势（含预测性返回的拖动预览）、页面位移缩放与圆角裁剪由 NavDisplay 提供。
-    // NavDisplay 不允许空栈，首帧先用当前层级预填，之后由 LaunchedEffect 同步
-    val navStack = remember {
+    // 返回栈直接由 ViewModel 的层级派生：levelStack 一变就换一份新列表，
+    // NavDisplay 当帧就能看到新栈。原来用 LaunchedEffect 原地同步，写操作晚于组合，
+    // 平板上出现过「点查看全部后顶栏标题变了、内容不跟着切」的问题。
+    val navStack = remember(uiState.levelStack) {
         mutableStateListOf<NavKey>().apply { addAll(uiState.levelStack.map { it.toNavKey() }) }
-    }
-    LaunchedEffect(uiState.levelStack) {
-        syncNavStack(navStack, uiState.levelStack.map { it.toNavKey() })
     }
     // 转场期间上下两层同时在绘制。下层如果也读实时状态，会显示成刚打开的新页面，
     // 看起来像「连续进入了两次」。所以每层记录它作为顶层时的最后一份状态，
