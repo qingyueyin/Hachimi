@@ -1013,7 +1013,7 @@ private fun TabContent(
                     inputMode = searchInputMode,
                     searchInteraction = searchInteraction,
                     topBarBottomY = searchBarBottomY,
-                    artistDetailContent = {
+                    artistDetailContent = { onAlbumClickFromArtist ->
                         val artistState by discoverViewModel.uiState.collectAsStateWithLifecycle()
                         ArtistDetailPage(
                             state = artistState,
@@ -1022,7 +1022,7 @@ private fun TabContent(
                             onToggleSelect = discoverViewModel::toggleSongSelection,
                             onSelectAll = discoverViewModel::toggleSelectAll,
                             onDownload = discoverViewModel::downloadSelected,
-                            onAlbumClick = discoverViewModel::loadAlbumFromResult,
+                            onAlbumClick = onAlbumClickFromArtist,
                             onArtistClick = { a -> discoverViewModel.loadArtistDetail(a) },
                             onSetSection = discoverViewModel::setArtistDetailSection,
                             onLoadMore = discoverViewModel::loadMoreArtistSection,

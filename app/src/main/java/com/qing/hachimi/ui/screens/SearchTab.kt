@@ -81,7 +81,7 @@ fun SearchTab(
     state: SearchUiState,
     downloadProgress: Map<Long, DownloadProgress>,
     onBack: () -> Unit = {},
-    artistDetailContent: @Composable () -> Unit = {},
+    artistDetailContent: @Composable (onAlbumClick: (AlbumResult) -> Unit) -> Unit = { _ -> },
     inputMode: InputMode,
     searchInteraction: MutableInteractionSource,
     topBarBottomY: Int,
@@ -416,7 +416,7 @@ fun SearchTab(
         ) {
             PageSurface {
                 when (navStack.lastOrNull()) {
-                    is NavKey2.ArtistDetail -> artistDetailContent()
+                    is NavKey2.ArtistDetail -> artistDetailContent(onAlbumClickNav)
                     is NavKey2.SearchResult -> SearchCollectionDetail(
                         state = state,
                         songs = sortedSongs,
@@ -452,7 +452,7 @@ fun SearchTab(
         entry<NavKey2.SearchHome> { homePane() }
         entry<NavKey2.ArtistDetail> {
             PageSurface {
-                artistDetailContent()
+                artistDetailContent(onAlbumClickNav)
             }
         }
         entry<NavKey2.SearchResult> {
