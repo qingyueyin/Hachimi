@@ -65,14 +65,13 @@ internal fun isNavigationRailScreen(windowWidth: Dp, windowHeight: Dp): Boolean 
         (windowWidth >= LandscapeWideMinWidth && windowHeight / windowWidth < 1.2f)
 
 /**
- * 宽屏下的网格列数：在用户设置的基础上自动加列，保证单元格不超过
- * [WideScreenGridCellMaxWidth]；手机端（isWide=false）原样返回用户列数。
+ * 网格列数：0 表示自动——宽屏按「单元格不超过 [WideScreenGridCellMaxWidth]」分列，
+ * 手机固定 2 列；1..4 是用户明确选的，原样生效。
  */
 internal fun adaptiveGridColumns(userColumns: Int, availableWidth: Dp, isWide: Boolean): Int {
-    val base = userColumns.coerceAtLeast(1)
-    if (!isWide) return base
-    val extra = ((availableWidth / WideScreenGridCellMaxWidth).toInt() - base).coerceAtLeast(0)
-    return base + extra
+    if (userColumns > 0) return userColumns.coerceIn(1, 4)
+    if (!isWide) return 2
+    return (availableWidth / WideScreenGridCellMaxWidth).toInt().coerceIn(2, 4)
 }
 
 @Composable

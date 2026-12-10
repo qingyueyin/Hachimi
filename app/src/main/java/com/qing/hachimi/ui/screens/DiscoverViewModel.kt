@@ -113,7 +113,8 @@ data class DiscoverUiState(
     val isLoadingMore: Boolean = false,
     val isLoadingMoreDetail: Boolean = false,
     val statusMessage: String? = null,
-    val gridColumns: Int = 2,
+    /** 0 = 自动（按屏幕宽度分列），1..4 = 用户指定 */
+    val gridColumns: Int = 0,
     val fmSongs: List<Song> = emptyList(),
     val fmHistoryGroups: List<List<Song>> = emptyList(),
     val fmGroupCount: Int = 0,
@@ -1028,7 +1029,7 @@ class DiscoverViewModel(
     }
 
     fun setGridColumns(columns: Int) {
-        if (columns !in 1..4) return
+        if (columns !in 0..4) return
         val page = gridPageKey(_uiState.value.sourceMode)
         settingsManager.setGridColumns(page, columns)
         _uiState.value = _uiState.value.copy(gridColumns = columns)

@@ -242,7 +242,7 @@ fun retry() {
 
 - **左侧导航栏**：Miuix `NavigationRail`（可展开/收起，状态由 `rememberNavigationRailState` 保存）替代底部悬浮条；实现见 `MainScreen.kt` 的 `MainNavigationRail`。内容区放在外层 `Row` 里 `weight(1f)`。
 - **内容限宽**：`AdaptiveLayout.kt` 的 `WidthLimiter` 把 Tab 内容限宽 640dp 居中；顶部磨砂层（TopChromeOverlay）保持全宽，只限内容不限模糊。
-- **网格自适应**：`AdaptiveLayout.kt` 的 `adaptiveGridColumns()` 在宽屏下按"单元格不超过 280dp"自动加列（用户列数只增不减）；`DiscoverTab.kt` 的 `DiscoverCategory` 用 `BoxWithConstraints` 提供可用宽度。
+- **网格自适应**：`AdaptiveLayout.kt` 的 `adaptiveGridColumns()` 里 0 表示自动（宽屏按"单元格不超过 280dp"分列、手机固定 2 列），1..4 是用户明确选的、原样生效；`DiscoverTab.kt` 的 `DiscoverCategory` 用 `BoxWithConstraints` 提供可用宽度。
 - **对话框**：Miuix `WindowDialog` 已内置大屏居中 + 限宽 420dp，但会把内容总高度限制为窗口的 2/3；固定高度的滚动区会让底部按钮被裁掉，写法见下文「对话框内容被裁切」。
 - **底部内容内边距**：`floatingContentBottomPadding(hasFloatingBar = !isWide)`，宽屏不再为悬浮条预留空间。
 - 单元测试：`AdaptiveLayoutTest.kt`（断点判断 + 列数计算）；`FloatingNavigationLayoutTest` 的 tablet 分支测试此时生效。

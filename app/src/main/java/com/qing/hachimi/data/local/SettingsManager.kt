@@ -149,17 +149,33 @@ class SettingsManager(context: Context) : DownloadSettings {
         get() = getGridColumns(GridPage.DEFAULT)
         set(value) = setGridColumns(GridPage.DEFAULT, value)
 
+    /** 0 = 自动（按屏幕宽度分列），1..4 = 用户指定 */
     fun getGridColumns(page: String): Int =
-        prefs.getInt(gridColumnsKey(page), 2).coerceIn(1, 4)
+        prefs.getInt(gridColumnsKey(page), 0).coerceIn(0, 4)
 
     fun setGridColumns(page: String, value: Int) =
-        prefs.edit { putInt(gridColumnsKey(page), value.coerceIn(1, 4)) }
+        prefs.edit { putInt(gridColumnsKey(page), value.coerceIn(0, 4)) }
 
     object GridPage {
         const val DEFAULT = "default"
         const val PLAYLISTS = "playlists"
         const val PODCASTS = "podcasts"
         const val NEW_ALBUMS = "new_albums"
+    }
+
+    init {
+        // 列数改成「0 = 自动」后，把老版本默认值 2 迁成自动；
+        // 用户明确选过的 1/3/4 保持不动
+        if (!prefs.getBoolean("grid_columns_auto_migrated", false)) {
+            listOf(GridPage.DEFAULT, GridPage.PLAYLISTS, GridPage.PODCASTS, GridPage.NEW_ALBUMS)
+                .forEach { page ->
+                    val key = gridColumnsKey(page)
+                    if (prefs.contains(key) && prefs.getInt(key, 0) == 2) {
+                        prefs.edit { putInt(key, 0) }
+                    }
+                }
+            prefs.edit { putBoolean("grid_columns_auto_migrated", true) }
+        }
     }
 
     var themeColorMode: Int

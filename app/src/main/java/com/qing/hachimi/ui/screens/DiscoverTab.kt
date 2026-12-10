@@ -1693,7 +1693,8 @@ private fun DiscoveryCoverCard(
 @Composable
 private fun GridColsMenu(columns: Int, onSetColumns: (Int) -> Unit) {
     var show by remember { mutableStateOf(false) }
-    val options = listOf(1, 2, 3, 4)
+    // 0 = 自动，跟着屏幕宽度分列；1..4 是用户指定
+    val options = listOf(0, 1, 2, 3, 4)
     Box {
         IconButton(onClick = { show = true }, modifier = Modifier.size(40.dp)) {
             Icon(MiuixIcons.Tune, "网格列数")
@@ -1702,7 +1703,7 @@ private fun GridColsMenu(columns: Int, onSetColumns: (Int) -> Unit) {
             ListPopupColumn {
                 options.forEachIndexed { index, value ->
                     DropdownImpl(
-                        text = "$value 列",
+                        text = if (value == 0) "自动" else "$value 列",
                         optionSize = options.size,
                         isSelected = columns == value,
                         index = index,

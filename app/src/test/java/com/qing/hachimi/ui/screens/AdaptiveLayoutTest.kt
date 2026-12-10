@@ -40,33 +40,24 @@ class AdaptiveLayoutTest {
     }
 
     @Test
-    fun `phone keeps user columns untouched`() {
+    fun `explicit columns are used as is`() {
         assertEquals(2, adaptiveGridColumns(2, 400.dp, isWide = false))
         assertEquals(4, adaptiveGridColumns(4, 400.dp, isWide = false))
+        // 平板上明确选了 1/2 列就按选的来，不再自动加列
+        assertEquals(1, adaptiveGridColumns(1, 1000.dp, isWide = true))
+        assertEquals(2, adaptiveGridColumns(2, 1000.dp, isWide = true))
     }
 
     @Test
-    fun `wide screen adds columns until cells fit the max width`() {
-        // 640dp 内容区 / 280dp 上限 → 2 列起步（整除向下取整）
-        assertEquals(2, adaptiveGridColumns(1, 640.dp, isWide = true))
-        assertEquals(2, adaptiveGridColumns(2, 640.dp, isWide = true))
-        // 用户已选 3 列时不再减列，只在必要时加列
-        assertEquals(3, adaptiveGridColumns(3, 640.dp, isWide = true))
-    }
-
-    @Test
-    fun `wide screen without rail width never reduces user columns`() {
-        // 900dp 容器 / 280dp → 3 列；用户选 2 → 加到 3；用户选 4 → 保持 4
-        assertEquals(3, adaptiveGridColumns(2, 900.dp, isWide = true))
-        assertEquals(4, adaptiveGridColumns(4, 900.dp, isWide = true))
-    }
-
-    @Test
-    fun `user columns floor at one`() {
-        // 手机端非法列数直接钳到 1
-        assertEquals(1, adaptiveGridColumns(0, 400.dp, isWide = false))
-        // 宽屏端列数由可用宽度决定，非法输入不生效
+    fun `auto columns follow the width`() {
+        // 手机固定 2 列
+        assertEquals(2, adaptiveGridColumns(0, 400.dp, isWide = false))
+        // 640dp 内容区 / 280dp 上限 → 2 列（整除向下取整）
+        assertEquals(2, adaptiveGridColumns(0, 640.dp, isWide = true))
+        // 900dp / 280dp → 3 列
         assertEquals(3, adaptiveGridColumns(0, 900.dp, isWide = true))
+        // 再宽也不超过 4 列
+        assertEquals(4, adaptiveGridColumns(0, 2000.dp, isWide = true))
     }
 
     @Test
