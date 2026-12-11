@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +38,7 @@ import com.qing.hachimi.data.api.PlaylistApi
 import com.qing.hachimi.data.model.*
 import com.qing.hachimi.data.repository.NeteaseRepository.Companion.coverDisplayUrl
 import com.qing.hachimi.downloader.DownloadProgress
+import com.qing.hachimi.util.StoragePermissionManager
 import com.qing.hachimi.downloader.DownloadStatus
 import com.qing.hachimi.ui.animation.directionalEntrance
 import com.qing.hachimi.ui.theme.AppChip
@@ -329,6 +331,11 @@ fun CollectionDetailHeader(
     var previewCover by remember(detailKey) { mutableStateOf(false) }
     val canExpandDescription = description.length > 80 || description.count { it == '\n' } >= 2
     val metadata = resolved.metadataText()
+    val context = LocalContext.current
+    // 兼容层上 RenderEffect 模糊开销大，直接不画背景模糊图，靠下方的 scrim 压住
+    val compatibilityLayer = remember(context) {
+        StoragePermissionManager.isCompatibilityLayer(context)
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
         Box(
@@ -339,7 +346,7 @@ fun CollectionDetailHeader(
                 .background(colorScheme.surfaceVariant)
                 .clickable { previewCover = true },
         ) {
-            if (cover != null) {
+            if (cover != null && !compatibilityLayer) {
                 AsyncImage(
                     model = cover,
                     contentDescription = null,

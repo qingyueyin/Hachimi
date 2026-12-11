@@ -88,11 +88,27 @@ object StoragePermissionManager {
         }
     }
 
+    private var compatLayerChecked = false
+    private var compatLayerName: String? = null
+
     /**
-     * 探测是否运行于安卓兼容层（鸿蒙卓易通/出境易等），仅用于定制提示文案。
-     * 包可见性受限时静默返回 null，不影响任何功能。
+     * 探测是否运行于安卓兼容层（鸿蒙卓易通/出境易等），用于定制提示文案与性能降级。
+     * 包可见性受限时静默返回 null，不影响任何功能。结果按进程缓存，避免重复查询。
      */
+    @Synchronized
     fun detectCompatibilityLayer(context: Context): String? {
+        if (compatLayerChecked) return compatLayerName
+        val result = detectCompatibilityLayerUncached(context)
+        compatLayerName = result
+        compatLayerChecked = true
+        return result
+    }
+
+    /** 是否运行于安卓兼容层。 */
+    fun isCompatibilityLayer(context: Context): Boolean =
+        detectCompatibilityLayer(context) != null
+
+    private fun detectCompatibilityLayerUncached(context: Context): String? {
         return try {
             val pm: PackageManager = context.packageManager
             // 卓易通 / 出境易（上海卓易科技）容器组件包名

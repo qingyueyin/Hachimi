@@ -33,6 +33,10 @@
         <intent>
             <action android:name="android.settings.APPLICATION_DETAILS_SETTINGS" />
         </intent>
+        <!-- 兼容层组件包名，Android 11+ 需显式声明才能查询到 -->
+        <package android:name="com.droi.easyabroad" />
+        <package android:name="com.droi.zhuoyitong" />
+        <package android:name="com.droi.droidmanager" />
     </queries>
 
     <!-- Storage: Android 13+ (API 33+) -->

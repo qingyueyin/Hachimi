@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Environment
 import androidx.core.content.edit
+import com.qing.hachimi.util.StoragePermissionManager
 import java.io.File
 
 
@@ -24,6 +25,10 @@ class SettingsManager(context: Context) : DownloadSettings {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("hachimi_settings", Context.MODE_PRIVATE)
+
+    // 兼容层（卓易通等）GPU 虚拟化，RenderEffect 模糊开销大，默认关闭
+    private val compatibilityLayer: Boolean =
+        StoragePermissionManager.isCompatibilityLayer(context)
 
     // Default download directory: /storage/emulated/0/Hachimi/
     // Public storage writes require MANAGE_EXTERNAL_STORAGE on Android 11+.
@@ -195,7 +200,7 @@ class SettingsManager(context: Context) : DownloadSettings {
         set(value) = prefs.edit { putString("theme_color_spec", value) }
 
     var blurEffect: Boolean
-        get() = prefs.getBoolean("blur_effect", true)
+        get() = prefs.getBoolean("blur_effect", !compatibilityLayer)
         set(value) = prefs.edit { putBoolean("blur_effect", value) }
 
     var floatingBarEffect: FloatingBarEffect
