@@ -68,7 +68,7 @@ class SongApi(private val api: NeteaseApi) {
             val cArr = org.json.JSONArray().put(c)
             val raw = api.eapiPost(
                 "v3/song/detail",
-                "{\"c\":${org.json.JSONArray(cArr).toString()}}",
+                "{\"c\":${cArr.toString()}}",
                 cookies
             )
             val obj = JSONObject(raw)
