@@ -9,7 +9,7 @@ plugins {
 }
 
 // 与 :app 的 appVersion 对齐；桌面壳目前只产 app-image，版本号用于窗口与 jpackage 元数据。
-val appVersion = "1.2.1"
+val appVersion = "1.2.2"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_21
